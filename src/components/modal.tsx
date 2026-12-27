@@ -9,6 +9,14 @@ import {
   getMultipleSelectionBounds,
 } from '../lib/utils';
 import { renderElements } from '../lib/render';
+import { LINK_ENDPOINT } from '../config';
+import {
+  SavedLink,
+  addSavedLink,
+  editHeaders,
+  readSavedLinks,
+  removeSavedLink,
+} from '../lib/links';
 
 interface ModalProps {
   clearFunc: () => void;
@@ -269,7 +277,7 @@ function Link({ link, label }: { link: string; label: string }) {
     if (confirm('Loading link will erase you current drawing')) {
       setLoading(true);
       axios
-        .get(`https://drawapp-backend.vercel.app/api/link?id=${link}`)
+        .get(`${LINK_ENDPOINT}?id=${encodeURIComponent(link)}`)
         .then((res) => {
           if (res.data.data && Array.isArray(res.data.data)) {
             setItems(res.data.data);
@@ -291,19 +299,17 @@ function Link({ link, label }: { link: string; label: string }) {
     ) {
       setDeleted(true);
       axios
-        .delete(`https://drawapp-backend.vercel.app/api/link?id=${link}`)
-        .then((res) => {
-          let links = localStorage.getItem('links');
-          if (links) {
-            let l = JSON.parse(links);
-            if (Array.isArray(l)) {
-              l = l.filter((v) => String(v.id) !== link);
-              localStorage.setItem('links', JSON.stringify(l));
-            }
-          }
+        .delete(`${LINK_ENDPOINT}?id=${encodeURIComponent(link)}`, {
+          headers: editHeaders(link),
+        })
+        .then(() => {
+          removeSavedLink(link);
         })
         .catch((e) => {
           setDeleted(false);
+          if (e?.response?.status === 403 || e?.response?.status === 401) {
+            alert('Only the person who created this link can delete it.');
+          }
         });
     }
   };
@@ -346,18 +352,10 @@ function Link({ link, label }: { link: string; label: string }) {
 }
 
 export function Links({ close }: { close: () => void }) {
-  const [savedLinks, setSavedLinks] = useState<{ id: number; label: string }[]>(
-    []
-  );
+  const [savedLinks, setSavedLinks] = useState<SavedLink[]>([]);
 
   useEffect(() => {
-    let links = localStorage.getItem('links');
-    if (links) {
-      let l = JSON.parse(links);
-      if (Array.isArray(l)) {
-        setSavedLinks(l.reverse());
-      }
-    }
+    setSavedLinks(readSavedLinks().reverse());
   }, []);
 
   return (
@@ -452,18 +450,10 @@ export function Save({ close }: { close: () => void }) {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const [savedLinks, setSavedLinks] = useState<{ id: number; label: string }[]>(
-    []
-  );
+  const [savedLinks, setSavedLinks] = useState<SavedLink[]>([]);
 
   useEffect(() => {
-    let links = localStorage.getItem('links');
-    if (links) {
-      let l = JSON.parse(links);
-      if (Array.isArray(l)) {
-        setSavedLinks(l.reverse());
-      }
-    }
+    setSavedLinks(readSavedLinks().reverse());
   }, []);
 
   function saveWork() {
@@ -471,29 +461,17 @@ export function Save({ close }: { close: () => void }) {
     setLoading(true);
     if (label) {
       axios
-        .post<any, AxiosResponse<{ insertedID: number }, any>, string>(
-          `https://drawapp-backend.vercel.app/api/link`,
-          JSON.stringify({ label, data: items })
-        )
+        .post<
+          any,
+          AxiosResponse<{ insertedID: string; editToken?: string }, any>,
+          string
+        >(LINK_ENDPOINT, JSON.stringify({ label, data: items }))
         .then((res) => {
-          let links = localStorage.getItem('links');
-          if (!links) {
-            localStorage.setItem(
-              'links',
-              JSON.stringify([{ id: res.data.insertedID, label }])
-            );
-          } else {
-            let l = JSON.parse(links);
-            if (Array.isArray(l)) {
-              l.push({ id: res.data.insertedID, label });
-              localStorage.setItem('links', JSON.stringify(l));
-            } else {
-              localStorage.setItem(
-                'links',
-                JSON.stringify({ id: res.data.insertedID, label })
-              );
-            }
-          }
+          addSavedLink({
+            id: String(res.data.insertedID),
+            label,
+            token: res.data.editToken,
+          });
           setSelected('');
           setLabel('');
           setError(false);
@@ -510,8 +488,11 @@ export function Save({ close }: { close: () => void }) {
     } else {
       axios
         .put(
-          `https://drawapp-backend.vercel.app/api/link?id=${selected}`,
-          JSON.stringify({ data: items })
+          `${LINK_ENDPOINT}?id=${encodeURIComponent(selected)}`,
+          JSON.stringify({ data: items }),
+          {
+            headers: editHeaders(selected),
+          }
         )
         .then((res) => {
           setSelected('');

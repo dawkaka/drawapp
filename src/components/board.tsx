@@ -35,6 +35,7 @@ import {
 import { CurrentState, MultipleSelection, Point, Text } from '../types';
 import History from '../lib/history';
 import axios from 'axios';
+import { LINK_ENDPOINT } from '../config';
 import { Loading } from './mis';
 
 export default function Canvas() {
@@ -412,7 +413,7 @@ export default function Canvas() {
     if (query1Value) {
       setLoading(true);
       axios
-        .get(`https://drawapp-backend.vercel.app/api/link?id=${query1Value}`)
+        .get(`${LINK_ENDPOINT}?id=${encodeURIComponent(query1Value)}`)
         .then((res) => {
           setLoading(true);
           if (res.data.data && Array.isArray(res.data.data)) {

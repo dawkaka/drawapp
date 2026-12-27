@@ -46,6 +46,14 @@ To install and run the project, follow these steps:
 
 4. Open your web browser and navigate to http://localhost:5173 to see the project running.
 
+### Using your own backend
+
+Shared links are stored by [drawapp-backend](https://github.com/dawkaka/drawapp-backend). By default the app talks to the hosted one. To use your own, copy `.env.example` to `.env.local` and set `VITE_API_URL` to your deployment.
+
+### Who can edit a shared link
+
+Anyone with a share link can open the drawing. Only the browser that created the link can update or delete it: the backend returns a secret edit token when the link is saved, and the app keeps it with your saved links. Clearing site data removes the token, and with it the ability to edit that link.
+
 ## Contributing
 
 All contributions to this project are welcomed! Here's how you can get started:

@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+          cache: yarn
+      # package-lock.json on main is out of date (npm ci rejects it); yarn.lock matches package.json.
+      - run: yarn install --frozen-lockfile
+      - run: yarn build
